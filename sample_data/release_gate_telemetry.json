@@ -1,0 +1,25 @@
+{
+  "scenario_id": "RELEASE-GATE-SCENARIO-20261208",
+  "policy": {
+    "min_calibration_samples": 8,
+    "tolerance_sigma": 3.0,
+    "shift_suspicion_sigma": 2.0,
+    "allow_legacy_fallback": true
+  },
+  "legacy_baseline_values": [100.0, 100.2, 99.8, 100.1, 99.9, 100.05, 100.15, 99.85],
+  "telemetry_ingest": [
+    {"sample_id": "tg-001", "batch_id": "TG-BATCH-A", "value": 100.04, "instrument_tag": "INS-THERM-01", "received_at": "2026-12-08T08:00:00Z"},
+    {"sample_id": "tg-002", "batch_id": "TG-BATCH-A", "value": 100.09, "instrument_tag": "INS-THERM-01", "received_at": "2026-12-08T08:05:00Z"},
+    {"sample_id": "tg-003", "batch_id": "TG-BATCH-A", "value": 99.96, "instrument_tag": "INS-THERM-01", "received_at": "2026-12-08T08:10:00Z"}
+  ],
+  "retry_duplicate": {"sample_id": "tg-001", "batch_id": "TG-BATCH-A", "value": 100.04, "instrument_tag": "INS-THERM-01", "received_at": "2026-12-08T08:15:00Z"},
+  "shift_telemetry": [
+    {"sample_id": "tg-101", "batch_id": "TG-BATCH-B", "value": 105.02, "instrument_tag": "INS-THERM-01", "received_at": "2026-12-08T09:00:00Z"},
+    {"sample_id": "tg-102", "batch_id": "TG-BATCH-B", "value": 105.07, "instrument_tag": "INS-THERM-01", "received_at": "2026-12-08T09:05:00Z"}
+  ],
+  "late_retraction": {"sample_id": "tg-002", "reason": "laboratory_wrong_sample_discovered"},
+  "release_evaluations": [
+    {"evaluation_id": "REL-EVAL-IN-BAND", "observed_value": 100.05, "order_id": "ORD-REL-001"},
+    {"evaluation_id": "REL-EVAL-OUTLIER", "observed_value": 102.4, "order_id": "ORD-REL-002"}
+  ]
+}

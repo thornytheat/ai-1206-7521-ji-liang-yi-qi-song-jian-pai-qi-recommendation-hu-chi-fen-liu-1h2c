@@ -59,6 +59,25 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Path to cohort evaluation JSON file",
     )
     eval_cmd.add_argument("--probe-samples", type=int, default=300, help="Synthetic routing probe sample count")
+
+    release_cmd = subparsers.add_parser(
+        "release",
+        help="Raw-telemetry calibration release gate (ingest/retract/promote/evaluate)",
+    )
+    release_cmd.add_argument(
+        "--mode",
+        required=True,
+        choices=["ingest", "retract", "promote", "evaluate", "evidence"],
+        help="Release-gate operation to execute",
+    )
+    release_cmd.add_argument("--sample-id", help="Raw telemetry sample ID (ingest/retract)")
+    release_cmd.add_argument("--batch-id", help="Telemetry batch ID for retry idempotency (ingest)")
+    release_cmd.add_argument("--value", type=float, help="Raw telemetry value (ingest)")
+    release_cmd.add_argument("--evaluation-id", help="Idempotent release evaluation ID (evaluate)")
+    release_cmd.add_argument("--observed-value", type=float, help="Observed raw telemetry under evaluation")
+    release_cmd.add_argument("--order-id", help="Ledger order ID for release evaluation")
+    release_cmd.add_argument("--min-required-samples", type=int, help="Override required calibration sample count")
+    release_cmd.add_argument("--reason", default="late_wrong_sample_withdrawal", help="Retraction reason")
     return parser
 
 
@@ -118,6 +137,49 @@ def _run_eval(pipeline: CalibrationPipeline, args: argparse.Namespace) -> dict[s
     }
 
 
+def _run_release(pipeline: CalibrationPipeline, args: argparse.Namespace) -> dict[str, Any]:
+    if args.mode == "ingest":
+        if not args.sample_id or not args.batch_id or args.value is None:
+            raise ValueError("ingest requires --sample-id, --batch-id, and --value")
+        return pipeline.ingest_release_telemetry(
+            {
+                "sample_id": args.sample_id,
+                "batch_id": args.batch_id,
+                "value": args.value,
+                "instrument_tag": "CLI-INSTRUMENT",
+                "received_at": "2026-12-08T00:00:00Z",
+            }
+        )
+    if args.mode == "retract":
+        if not args.sample_id:
+            raise ValueError("retract requires --sample-id")
+        return pipeline.retract_release_sample(
+            {"sample_id": args.sample_id, "reason": args.reason}
+        )
+    if args.mode == "promote":
+        payload = (
+            {"min_required_samples": args.min_required_samples}
+            if args.min_required_samples is not None
+            else {}
+        )
+        return pipeline.promote_calibration_baseline(payload)
+    if args.mode == "evidence":
+        return pipeline.release_evidence()
+    if args.mode == "evaluate":
+        if not args.evaluation_id or args.observed_value is None:
+            raise ValueError("evaluate requires --evaluation-id and --observed-value")
+        payload: dict[str, Any] = {
+            "evaluation_id": args.evaluation_id,
+            "observed_value": args.observed_value,
+        }
+        if args.order_id:
+            payload["order_id"] = args.order_id
+        if args.min_required_samples is not None:
+            payload["min_required_samples"] = args.min_required_samples
+        return pipeline.evaluate_release(payload)
+    raise ValueError(f"unsupported release mode: {args.mode}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -128,7 +190,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output = pipe.run_degraded_workflow()
         else:
             db_target = args.db_path
-            if db_target is None and args.command in {"demo", "assign", "breaker", "eval"}:
+            if db_target is None and args.command in {"demo", "assign", "breaker", "eval", "release"}:
                 with tempfile.TemporaryDirectory(prefix="lab_calib_cli_") as tmp_dir:
                     pipe = CalibrationPipeline(
                         db_path=Path(tmp_dir) / "cli.sqlite3",
@@ -157,6 +219,8 @@ def _dispatch_subcommand(pipeline: CalibrationPipeline, args: argparse.Namespace
         return _run_breaker(pipeline, args)
     if args.command == "eval":
         return _run_eval(pipeline, args)
+    if args.command == "release":
+        return _run_release(pipeline, args)
     raise ValueError(f"unsupported command: {args.command}")
 
 

@@ -35,6 +35,12 @@ ROUTE_CATALOG: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/v1/ledger/export", "summary": "Atomic fsync+os.replace JSON ledger export"},
     {"method": "POST", "path": "/api/v1/guard/probe", "summary": "Offline SRM calibration, invariance & OOD probe"},
     {"method": "POST", "path": "/api/v1/pipeline/dispatch", "summary": "End-to-end intake dispatch & ledger append"},
+    {"method": "POST", "path": "/api/v1/release/telemetry", "summary": "Ingest raw calibration telemetry with batch idempotency"},
+    {"method": "POST", "path": "/api/v1/release/retract", "summary": "Withdraw a wrong sample, taint baselines, revoke verdicts"},
+    {"method": "POST", "path": "/api/v1/release/baseline/promote", "summary": "Promote a new calibration baseline version from confirmed samples"},
+    {"method": "GET", "path": "/api/v1/release/evidence", "summary": "Inspect calibration evidence, samples, and baseline versions"},
+    {"method": "POST", "path": "/api/v1/release/evaluate", "summary": "Release-admissibility verdict on raw telemetry with same-basis ledger entry"},
+    {"method": "GET", "path": "/api/v1/release/verdict", "summary": "Re-validate a past release verdict against current calibration state"},
 )
 
 
@@ -126,6 +132,18 @@ class CalibrationRequestHandler(BaseHTTPRequestHandler):
                     },
                 )
                 return
+            if path == "/api/v1/release/evidence":
+                self._send_json(HTTPStatus.OK, self.pipe.release_evidence())
+                return
+            if path == "/api/v1/release/verdict":
+                evaluation_id = query.get("evaluation_id", [""])[0].strip()
+                if not evaluation_id:
+                    raise ValueError("evaluation_id query parameter is required")
+                self._send_json(
+                    HTTPStatus.OK,
+                    self.pipe.check_release_status(evaluation_id),
+                )
+                return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"route not found: {path}"})
         except (ValueError, KeyError, TypeError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
@@ -142,6 +160,10 @@ class CalibrationRequestHandler(BaseHTTPRequestHandler):
             "/api/v1/ledger/export": self._handle_ledger_export,
             "/api/v1/guard/probe": self._handle_guard_probe,
             "/api/v1/pipeline/dispatch": self._handle_pipeline_dispatch,
+            "/api/v1/release/telemetry": self._handle_release_telemetry,
+            "/api/v1/release/retract": self._handle_release_retract,
+            "/api/v1/release/baseline/promote": self._handle_release_baseline_promote,
+            "/api/v1/release/evaluate": self._handle_release_evaluate,
         }
         handler = handlers.get(path)
         if handler is None:
@@ -249,6 +271,20 @@ class CalibrationRequestHandler(BaseHTTPRequestHandler):
             logits=logits,
             auto_trip_registry=auto_trip,
         )
+
+    def _handle_release_telemetry(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self.pipe.ingest_release_telemetry(body)
+
+    def _handle_release_retract(self, body: dict[str, Any]) -> dict[str, Any]:
+        if not str(body.get("sample_id", "")).strip():
+            raise ValueError("sample_id is required")
+        return self.pipe.retract_release_sample(body)
+
+    def _handle_release_baseline_promote(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self.pipe.promote_calibration_baseline(body)
+
+    def _handle_release_evaluate(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self.pipe.evaluate_release(body)
 
 
 def start_background_server(

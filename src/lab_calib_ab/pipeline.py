@@ -13,6 +13,12 @@ from lab_calib_ab.calib_exp_registry import (
     TransitionRequest,
 )
 from lab_calib_ab.calib_guard_eval import CalibrationGuardEvaluator, GuardProbeConfig
+from lab_calib_ab.calib_release_gate import (
+    CalibReleasePolicy,
+    CalibrationReleaseGate,
+    ReleaseEvaluationInput,
+)
+from lab_calib_ab.calib_release_gate.persistence import ReleaseGateStateRepository
 from lab_calib_ab.calib_srm_probe import CalibrationSrmProbe
 from lab_calib_ab.calib_wal_db import LabWalStorage
 from lab_calib_ab.cert_mutex_matrix import CertMutexMatrixArbitrator
@@ -86,16 +92,30 @@ class CalibrationPipeline:
         self.arbitrator = CertMutexMatrixArbitrator()
         self.breaker = RetestBreakerGate(policy=breaker_policy)
         self.ledger = MetrologyAbLedger(storage=self.storage)
+        release_policy = CalibReleasePolicy(
+            min_calibration_samples=int(self.policy.get("release_min_calibration_samples", 8)),
+            tolerance_sigma=float(self.policy.get("release_tolerance_sigma", 3.0)),
+            shift_suspicion_sigma=float(self.policy.get("release_shift_suspicion_sigma", 2.0)),
+            variance_eps=float(self.policy.get("welford_eps", 1e-9)),
+            allow_legacy_fallback=bool(self.policy.get("release_allow_legacy_fallback", True)),
+        )
+        self.release_gate = CalibrationReleaseGate(policy=release_policy)
+        self.release_repo = ReleaseGateStateRepository(self.storage)
         self.registry = CalibrationExperimentRegistry(
             storage=self.storage,
             mutex_arbitrator=self.arbitrator,
             breaker_gate=self.breaker,
             ledger=self.ledger,
+            release_gate=self.release_gate,
         )
         snap = self.registry.snapshot()
         self.arbitrator.invalidate_cache(snap.config_hash)
         self.breaker.invalidate_cache(snap.config_hash)
         self.ledger.invalidate_cache(snap.config_hash)
+        self.release_gate.invalidate_cache(snap.config_hash)
+        # Restore release-gate samples/baselines/verdicts across process restarts.
+        self.release_repo.hydrate(self.release_gate)
+        self.release_gate.invalidate_cache(snap.config_hash)
 
         self.uplift_eval = MetrologyUpliftEvaluator(
             retest_rate_ceiling=float(self.policy.get("retest_rate_ceiling", 0.085)),
@@ -181,6 +201,78 @@ class CalibrationPipeline:
             "ledger_entry": ledger_rec.to_dict(),
             "registry_trip_receipt": trip_receipt,
         }
+
+    # ------------------------------------------------- calibration release gate
+    def _synced_release_config_hash(self) -> str:
+        """Bind the release gate to the registry's current config_hash."""
+        snap = self.registry.snapshot()
+        self.release_gate.invalidate_cache(snap.config_hash)
+        return snap.config_hash
+
+    def ingest_release_telemetry(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from lab_calib_ab.calib_release_gate import RawTelemetryIngest
+
+        self._synced_release_config_hash()
+        receipt = self.release_gate.ingest_telemetry(RawTelemetryIngest.from_payload(payload))
+        if receipt.accepted:
+            self.release_repo.persist_sample(receipt.sample)
+        return receipt.to_dict()
+
+    def retract_release_sample(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self._synced_release_config_hash()
+        receipt = self.release_gate.retract_sample(
+            sample_id=str(payload["sample_id"]),
+            reason=str(payload.get("reason", "late_wrong_sample_withdrawal")),
+        )
+        if receipt.retracted:
+            retracted = next(
+                sample
+                for sample in self.release_gate.list_samples()
+                if sample.sample_id == receipt.sample_id
+            )
+            self.release_repo.persist_sample(retracted)
+            self.release_repo.replace_baselines(list(self.release_gate.list_baselines()))
+            for verdict_id in receipt.revoked_verdict_ids:
+                self.release_repo.persist_verdict(self.release_gate.get_verdict(verdict_id))
+        return receipt.to_dict()
+
+    def promote_calibration_baseline(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        payload = payload or {}
+        min_required = payload.get("min_required_samples")
+        receipt = self.release_gate.promote_baseline(
+            min_required_samples=int(min_required) if min_required is not None else None
+        )
+        if receipt.promoted:
+            self.release_repo.replace_baselines(list(self.release_gate.list_baselines()))
+        return receipt.to_dict()
+
+    def release_evidence(self) -> dict[str, Any]:
+        self._synced_release_config_hash()
+        return self.release_gate.evidence_snapshot().to_dict()
+
+    def check_release_status(self, evaluation_id: str) -> dict[str, Any]:
+        """Re-validate a past verdict against the current calibration state."""
+        self._synced_release_config_hash()
+        verdict = self.release_gate.check_releasable(evaluation_id)
+        self.release_repo.persist_verdict(verdict)
+        return verdict.to_dict()
+
+    def evaluate_release(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Adjudicate release admissibility and append a same-basis ledger entry."""
+        self._synced_release_config_hash()
+        request = ReleaseEvaluationInput.from_payload(payload)
+        order_id = str(payload.get("order_id", f"EVAL-{request.evaluation_id}"))
+        exp_code = str(payload.get("exp_code", "CALIBRATION_RELEASE"))
+        result = self.release_gate.submit_release_evaluation(
+            request=request,
+            ledger=self.ledger,
+            order_id=order_id,
+            exp_code=exp_code,
+        )
+        self.release_repo.persist_verdict(
+            self.release_gate.get_verdict(request.evaluation_id)
+        )
+        return result
 
     def run_demo_workflow(self) -> dict[str, Any]:
         """Execute end-to-end sample workflow using bundled dirty intake & telemetry feeds."""

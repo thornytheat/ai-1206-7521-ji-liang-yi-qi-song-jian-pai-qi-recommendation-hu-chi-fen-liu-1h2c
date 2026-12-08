@@ -46,11 +46,13 @@ class CalibrationExperimentRegistry:
         mutex_arbitrator: CertMutexMatrixArbitrator | None = None,
         breaker_gate: RetestBreakerGate | None = None,
         ledger: MetrologyAbLedger | None = None,
+        release_gate: Any = None,
     ) -> None:
         self.storage = storage
         self.mutex_arbitrator = mutex_arbitrator
         self.breaker_gate = breaker_gate
         self.ledger = ledger
+        self.release_gate = release_gate
 
     def _row_to_record(self, row: Any) -> ExperimentRecord:
         return ExperimentRecord(
@@ -156,6 +158,8 @@ class CalibrationExperimentRegistry:
             evicted["retest_breaker_gate"] = self.breaker_gate.invalidate_cache(new_config_hash)
         if self.ledger is not None:
             evicted["metro_ab_ledger"] = self.ledger.invalidate_cache(new_config_hash)
+        if self.release_gate is not None:
+            evicted["calib_release_gate"] = self.release_gate.invalidate_cache(new_config_hash)
         return evicted
 
     def apply_transition(self, req: TransitionRequest) -> TransitionReceipt:

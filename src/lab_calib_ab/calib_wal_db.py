@@ -105,6 +105,38 @@ class LabWalStorage:
         reason_text TEXT NOT NULL,
         created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS calib_release_samples (
+        batch_id TEXT NOT NULL,
+        sample_id TEXT NOT NULL,
+        value REAL NOT NULL,
+        instrument_tag TEXT NOT NULL,
+        received_at TEXT NOT NULL,
+        status TEXT NOT NULL,
+        retracted_at TEXT,
+        retraction_reason TEXT,
+        PRIMARY KEY (batch_id, sample_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS calib_release_baselines (
+        baseline_version INTEGER PRIMARY KEY,
+        config_hash TEXT NOT NULL,
+        mean_value REAL NOT NULL,
+        population_variance REAL NOT NULL,
+        sample_variance REAL NOT NULL,
+        stable_std REAL NOT NULL,
+        sample_count INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        is_legacy INTEGER NOT NULL,
+        source_sample_ids TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        taint_reasons TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS calib_release_verdicts (
+        evaluation_id TEXT PRIMARY KEY,
+        verdict_json TEXT NOT NULL
+    );
     """
 
     def __init__(self, db_path: str | Path | None = None) -> None:

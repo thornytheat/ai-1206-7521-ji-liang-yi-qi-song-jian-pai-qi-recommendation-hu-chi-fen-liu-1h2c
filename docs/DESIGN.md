@@ -21,9 +21,19 @@
   - `cert_mutex_matrix`：基于 `(priority_rank, -traffic_weight, exp_code)` 全序键完成输入序无关的互斥域仲裁，并维护 `config_hash` 级联缓存。
   - `retest_breaker_gate`：提供 `±500` 平移稳定 LogSumExp/Softmax、Helmholtz 自由能 + 遥测 Z-范数 OOD 拒判、复检超限自动回切及 `config_hash` 决策缓存。
   - `metro_ab_ledger`：基于 `calib_wal_db` 写入 SHA-256 哈希链凭证，提供 `config_hash` 摘要缓存与临时文件 `flush + os.fsync + os.replace` 原子 JSON 导出。
+  - `calib_release_gate`：基于原始（未平滑）遥测管理校准证据与放行判定，按 `(batch_id, sample_id)` 幂等去重、维护版本化不可变校准基准、在样本不足时经偏移检查后回退旧基准、处理晚到错样本撤回与判定撤回，并把状态持久化到同一 SQLite WAL 库。
 - **状态协调与离线探测层**：
-  - `calib_exp_registry`：封装 SQLite WAL `BEGIN IMMEDIATE` 乐观锁状态机，管理实验发版、熔断与回滚；变更后刷新 `config_hash` 并通知 `cert_mutex_matrix`、`retest_breaker_gate`、`metro_ab_ledger` 清除旧缓存。
+  - `calib_exp_registry`：封装 SQLite WAL `BEGIN IMMEDIATE` 乐观锁状态机，管理实验发版、熔断与回滚；变更后刷新 `config_hash` 并通知 `cert_mutex_matrix`、`retest_breaker_gate`、`metro_ab_ledger`、`calib_release_gate` 清除旧缓存。
   - `calib_guard_eval`：整合分流器、仲裁器、SRM 探针、熔断门限与净收益评估器，执行温度敏感度扫描、置换不变性校验与 OOD 拒判基准测试。
+
+### 2.1 送检熔断放行门限的裁定模型
+
+`calib_release_gate` 把"能不能放行"收敛为对校准证据充分性的显式裁定：
+
+1. **样本不足时的双分支裁定**：当前非 legacy 的 ACTIVE 基准样本数达到 `min_calibration_samples` 才是充分新依据；否则进入旧基准回退分支。回退分支先用待确认样本对旧基准计算 z 值，只要存在 `|z| > shift_suspicion_sigma` 的观测即判 `HOLD/PENDING_SHIFT_SUSPECTED`，避免沿用旧基准放过刚发生的偏移；无偏移时才以 `LEGACY_BASELINE_FALLBACK` 放行，从而无需等齐新样本即可维持正常送检。
+2. **晚到撤回的级联失效**：撤回把吸收该样本的基准标记为 `TAINTED` 并复制为新版本状态对象（基准本身不可变），同时撤回所有引用该基准的判定；后续评估直接 `REJECTED/CALIBRATION_BASELINE_TAINTED`，历史判定经 `check_releasable` 复查也不能再放行。
+3. **同版引用与并发换版**：所有状态迁移在单把 `RLock` 下串行，基准一旦创建即不可变；评估在锁内完成判定并紧接着写台账，两者引用同一 `(baseline_version, config_hash)`。注册中心换版刷新 `config_hash` 后通过既有 `invalidate_cache` 广播链同步到放行门限，内存态与 WAL 持久态均以该哈希标注依据版本。
+4. **持久化与重建**：`ReleaseGateStateRepository` 将样本、基准、判定分别落到 `calib_release_samples`、`calib_release_baselines`、`calib_release_verdicts` 三张 WAL 表；进程启动时 `hydrate` 全量重建内存门限，保证跨进程 CLI 调用与服务重启后去重键、撤回状态和判定撤回结论仍然有效。
 
 ## 3. 容错与降级策略
 

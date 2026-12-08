@@ -10,6 +10,10 @@
   "ood_znorm_ceiling": 4.5,
   "welford_eps": 1e-9,
   "uplift_min_samples": 10,
+  "release_min_calibration_samples": 8,
+  "release_tolerance_sigma": 3.0,
+  "release_shift_suspicion_sigma": 2.0,
+  "release_allow_legacy_fallback": true,
   "control_baseline_arm": "control_baseline",
   "default_db_path": "/tmp/lab_calib_ab.sqlite3",
   "default_export_dir": "/tmp/lab_calib_exports"

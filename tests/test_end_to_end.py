@@ -186,6 +186,74 @@ class TestEndToEndWorkflow(unittest.TestCase):
             self.assertTrue(receipt.chain_intact)
             self.assertEqual(receipt.record_count, 1)
 
+    def test_release_gate_lifecycle_persists_across_pipeline_restarts(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="e2e_release_") as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            db_file = tmp_path / "release.sqlite3"
+            pipe = CalibrationPipeline(db_path=db_file, export_dir=tmp_path / "exports")
+
+            for idx, value in enumerate([10.0, 10.1, 9.9, 10.05]):
+                receipt = pipe.ingest_release_telemetry(
+                    {
+                        "sample_id": f"r{idx}",
+                        "batch_id": "RB",
+                        "value": value,
+                        "instrument_tag": "INS-R",
+                        "received_at": "2026-12-08T08:00:00Z",
+                    }
+                )
+                self.assertTrue(receipt["accepted"])
+            # Same-batch retry is idempotent within the process.
+            duplicate = pipe.ingest_release_telemetry(
+                {
+                    "sample_id": "r0",
+                    "batch_id": "RB",
+                    "value": 10.0,
+                    "instrument_tag": "INS-R",
+                    "received_at": "2026-12-08T08:00:00Z",
+                }
+            )
+            self.assertTrue(duplicate["duplicate"])
+
+            promotion = pipe.promote_calibration_baseline({"min_required_samples": 4})
+            self.assertTrue(promotion["promoted"])
+            release = pipe.evaluate_release(
+                {"evaluation_id": "E2E-REL", "observed_value": 10.0, "order_id": "ORD-E2E"}
+            )
+            self.assertTrue(release["verdict"]["releasable"])
+            self.assertEqual(
+                (
+                    release["verdict"]["baseline_version"],
+                    release["verdict"]["config_hash"],
+                ),
+                (
+                    release["ledger_entry"]["payload"]["baseline_version"],
+                    release["ledger_entry"]["config_hash"],
+                ),
+            )
+
+            # Rebuild the pipeline (new process) against the same WAL database.
+            restarted = CalibrationPipeline(db_path=db_file, export_dir=tmp_path / "exports")
+            self.assertEqual(restarted.release_gate.sample_count, 4)
+            retry_after_restart = restarted.ingest_release_telemetry(
+                {
+                    "sample_id": "r0",
+                    "batch_id": "RB",
+                    "value": 10.0,
+                    "instrument_tag": "INS-R",
+                    "received_at": "2026-12-08T08:00:00Z",
+                }
+            )
+            self.assertTrue(retry_after_restart["duplicate"])
+
+            # Late wrong-sample withdrawal in the restarted process revokes the verdict.
+            retraction = restarted.retract_release_sample({"sample_id": "r1"})
+            self.assertIn("E2E-REL", retraction["revoked_verdict_ids"])
+            rechecked = restarted.check_release_status("E2E-REL")
+            self.assertFalse(rechecked["releasable"])
+            self.assertTrue(rechecked["revoked"])
+            self.assertTrue(restarted.ledger.verify_chain().intact)
+
 
 if __name__ == "__main__":
     unittest.main()
