@@ -1,0 +1,40 @@
+{
+  "cohort_id": "TELEM-BATCH-20261206",
+  "expected_ratios": {
+    "control_baseline": 0.5,
+    "ranker_iso_therm_v2": 0.5
+  },
+  "observed_counts": {
+    "control_baseline": 5024,
+    "ranker_iso_therm_v2": 4976
+  },
+  "retest_drift_offset_series": [
+    100000.042,
+    100000.045,
+    100000.039,
+    100000.041,
+    100000.044,
+    100000.040
+  ],
+  "constant_zero_var_series": [
+    0.032,
+    0.032,
+    0.032,
+    0.032,
+    0.032
+  ],
+  "high_retest_breach_sample": {
+    "exp_code": "EXP_THERM_PRIORITY_V2",
+    "observed_retest_rate": 0.118,
+    "logits": [3.2, 0.4, -1.1],
+    "feature_z_values": [0.3, -0.4, 0.2],
+    "temperature": 1.0
+  },
+  "ood_rare_instrument_sample": {
+    "exp_code": "EXP_THERM_PRIORITY_V2",
+    "observed_retest_rate": 0.041,
+    "logits": [0.05, -0.02, 0.01],
+    "feature_z_values": [3.4, -2.9, 2.8],
+    "temperature": 1.0
+  }
+}

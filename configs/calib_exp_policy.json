@@ -1,0 +1,16 @@
+{
+  "policy_version": "2026.12.1",
+  "routing_salt": "metrology-ab-salt-2026",
+  "slot_count": 10000,
+  "srm_alpha": 0.001,
+  "retest_rate_ceiling": 0.085,
+  "soft_retest_warning": 0.060,
+  "helmholtz_temperature": 1.0,
+  "ood_free_energy_ceiling": -1.25,
+  "ood_znorm_ceiling": 4.5,
+  "welford_eps": 1e-9,
+  "uplift_min_samples": 10,
+  "control_baseline_arm": "control_baseline",
+  "default_db_path": "/tmp/lab_calib_ab.sqlite3",
+  "default_export_dir": "/tmp/lab_calib_exports"
+}

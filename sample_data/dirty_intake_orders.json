@@ -1,0 +1,29 @@
+[
+  {
+    "order_id": "\ufeffORD-2026-9001",
+    "clerk_id": "CLK-SH-04",
+    "instrument_tag": "INS-PR-\u200b7741",
+    "raw_scope_text": "\u3000热工校准　ＩＳＯ１７０２５　０．１级\u200c 热电偶 S型",
+    "requested_at": "2026-12-06T12:30:00+08:00",
+    "urgency_tier": "EXPEDITED",
+    "telemetry_features": [0.42, -0.18, 0.31, 0.05]
+  },
+  {
+    "order_id": "ORD-2026-9002",
+    "clerk_id": "CLK-BJ-11",
+    "instrument_tag": "INS-MS-3302",
+    "raw_scope_text": "力学/压力 ＪＪＧ ０．０５级 数字压力计 CNAS-CL01",
+    "requested_at": "2026-12-06T08:15:00Z",
+    "urgency_tier": "NORMAL",
+    "telemetry_features": [-0.25, 0.61, 0.14, -0.09]
+  },
+  {
+    "order_id": "ORD-2026-9003",
+    "clerk_id": "CLK-SZ-09",
+    "instrument_tag": "INS-EL-5190",
+    "raw_scope_text": "\ufeff电磁计量\u200d CMC_002 多功能标准源 ＩＳＯ－１７０２５",
+    "requested_at": "2026-12-06T03:45:00-05:00",
+    "urgency_tier": "EMERGENCY",
+    "telemetry_features": [2.9, 3.1, -2.8, 2.4]
+  }
+]

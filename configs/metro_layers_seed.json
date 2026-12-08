@@ -1,0 +1,61 @@
+{
+  "seed_revision": "seed-20261206-v1",
+  "layers": [
+    {
+      "layer_id": "layer_slot_ranker",
+      "mutex_domain": "domain_scheduling_core",
+      "description": "校准工位智能排期主排序互斥层"
+    },
+    {
+      "layer_id": "layer_expedite_quota",
+      "mutex_domain": "domain_scheduling_core",
+      "description": "加急送检配额调控互斥层"
+    },
+    {
+      "layer_id": "layer_cert_recall",
+      "mutex_domain": "domain_recall_aux",
+      "description": "CNAS 授权实验室资质召回正交层"
+    }
+  ],
+  "experiments": [
+    {
+      "exp_code": "EXP_THERM_PRIORITY_V2",
+      "layer_id": "layer_slot_ranker",
+      "mutex_domain": "domain_scheduling_core",
+      "priority_rank": 10,
+      "traffic_weight": 0.5,
+      "treatment_arm": "ranker_iso_therm_v2",
+      "start_utc": "2026-01-01T00:00:00Z",
+      "end_utc": "2027-01-01T00:00:00Z",
+      "bucket_range": [0, 5000],
+      "status": "ACTIVE",
+      "version": 1
+    },
+    {
+      "exp_code": "EXP_EXPEDITE_SURGE_V1",
+      "layer_id": "layer_expedite_quota",
+      "mutex_domain": "domain_scheduling_core",
+      "priority_rank": 25,
+      "traffic_weight": 0.35,
+      "treatment_arm": "expedite_dynamic_cap_v1",
+      "start_utc": "2026-01-01T00:00:00Z",
+      "end_utc": "2027-01-01T00:00:00Z",
+      "bucket_range": [0, 3500],
+      "status": "ACTIVE",
+      "version": 1
+    },
+    {
+      "exp_code": "EXP_CNAS_MULTI_SCOPE_V1",
+      "layer_id": "layer_cert_recall",
+      "mutex_domain": "domain_recall_aux",
+      "priority_rank": 15,
+      "traffic_weight": 0.4,
+      "treatment_arm": "cnas_scope_boost_v1",
+      "start_utc": "2026-01-01T00:00:00Z",
+      "end_utc": "2027-01-01T00:00:00Z",
+      "bucket_range": [0, 4000],
+      "status": "ACTIVE",
+      "version": 1
+    }
+  ]
+}

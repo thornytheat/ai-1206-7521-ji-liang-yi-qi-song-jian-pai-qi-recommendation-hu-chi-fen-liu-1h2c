@@ -1,0 +1,39 @@
+{
+  "healthy_cohort": {
+    "cohort_name": "THERM_REGULAR_Q4",
+    "treatment_records": [
+      {"order_id": "T-01", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.91, "turnaround_hours": 18.5},
+      {"order_id": "T-02", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.88, "turnaround_hours": 20.0},
+      {"order_id": "T-03", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.93, "turnaround_hours": 17.2},
+      {"order_id": "T-04", "on_time": 0, "retest_failed": 1, "predicted_prob": 0.35, "turnaround_hours": 36.0},
+      {"order_id": "T-05", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.86, "turnaround_hours": 19.4},
+      {"order_id": "T-06", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.90, "turnaround_hours": 18.0}
+    ],
+    "control_records": [
+      {"order_id": "C-01", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.78, "turnaround_hours": 24.0},
+      {"order_id": "C-02", "on_time": 0, "retest_failed": 0, "predicted_prob": 0.62, "turnaround_hours": 28.5},
+      {"order_id": "C-03", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.80, "turnaround_hours": 23.1},
+      {"order_id": "C-04", "on_time": 0, "retest_failed": 1, "predicted_prob": 0.44, "turnaround_hours": 38.0},
+      {"order_id": "C-05", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.75, "turnaround_hours": 25.0},
+      {"order_id": "C-06", "on_time": 0, "retest_failed": 0, "predicted_prob": 0.59, "turnaround_hours": 29.2}
+    ]
+  },
+  "all_negative_cohort": {
+    "cohort_name": "HIGH_DRIFT_BATCH",
+    "treatment_records": [
+      {"order_id": "N-01", "on_time": 0, "retest_failed": 1, "predicted_prob": 0.82, "turnaround_hours": 42.0},
+      {"order_id": "N-02", "on_time": 0, "retest_failed": 1, "predicted_prob": 0.77, "turnaround_hours": 45.5}
+    ],
+    "control_records": [
+      {"order_id": "NC-01", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.71, "turnaround_hours": 24.0},
+      {"order_id": "NC-02", "on_time": 0, "retest_failed": 0, "predicted_prob": 0.60, "turnaround_hours": 27.0}
+    ]
+  },
+  "empty_cohort": {
+    "cohort_name": "UNASSIGNED_SLICE",
+    "treatment_records": [],
+    "control_records": [
+      {"order_id": "EC-01", "on_time": 1, "retest_failed": 0, "predicted_prob": 0.74, "turnaround_hours": 23.0}
+    ]
+  }
+}

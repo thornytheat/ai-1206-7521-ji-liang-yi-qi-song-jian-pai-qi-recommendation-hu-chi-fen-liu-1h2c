@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lab-calib-ab"
+version = "0.1.0"
+description = "Metrology instrument calibration scheduling recommendation mutex A/B routing and retest-failure circuit breaker."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

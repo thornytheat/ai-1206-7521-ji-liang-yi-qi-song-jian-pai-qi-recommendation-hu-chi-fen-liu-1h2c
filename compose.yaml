@@ -1,0 +1,16 @@
+services:
+  lab-calib-ab:
+    build: .
+    container_name: lab_calib_ab
+    environment:
+      LAB_CALIB_HOST: "0.0.0.0"
+      LAB_CALIB_PORT: "8000"
+      LAB_CALIB_DB_PATH: "/tmp/lab_calib_ab.sqlite3"
+      LAB_CALIB_EXPORT_DIR: "/tmp/lab_calib_exports"
+    ports:
+      - "20021:8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
